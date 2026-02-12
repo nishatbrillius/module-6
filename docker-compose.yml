@@ -1,0 +1,43 @@
+version: "3.8"
+
+services:
+  advanced-aiops-gateway:
+    build:
+      context: ./app/services/advanced-aiops-gateway
+      dockerfile: Dockerfile
+    ports:
+      - "7000:7000"
+    environment:
+      - PORT=7000
+      - FLASK_ENV=production
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./ops/configs/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    depends_on:
+      - advanced-aiops-gateway
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:10.2.0
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/advanced-aiops.json
+    volumes:
+      - ./ops/configs/grafana/provisioning:/etc/grafana/provisioning
+      - ./ops/dashboards/grafana:/var/lib/grafana/dashboards
+    depends_on:
+      - prometheus
+    restart: unless-stopped
